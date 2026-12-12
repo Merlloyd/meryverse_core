@@ -30,7 +30,9 @@
  *       search (true | ab N Einträgen: Zahl), searchPlaceholder,
  *       title + onDetach (Kopfzeile mit „Ablösen"-Knopf), matchWidth (Breite ≥ Anker),
  *       role 'menu' (Standard) | 'listbox' (Auswahl), onClose,
- *       className (Zusatzklasse(n) am Menü, z. B. 'no-scrollbar').
+ *       className (Zusatzklasse(n) am Menü, z. B. 'no-scrollbar'),
+ *       fokusZurueck (Standard true; false: Schließen gibt den Fokus nie an
+ *       den Anker zurück — Auswahl per Finger, siehe liste_oeffnen).
  *
  * Tastatur: ↑/↓ Home/End, Enter/Leertaste wählen, → öffnet ein Untermenü,
  * ←/Esc schließt es, Esc schließt das Menü, Tab schließt und geht weiter,
@@ -441,7 +443,8 @@
         window.visualViewport.removeEventListener('scroll', blattLage);
       }
       if (s.anker && s.anker.setAttribute) s.anker.setAttribute('aria-expanded', 'false');
-      if (fokusZurueck !== false && s.anker && s.anker.focus && s.anker.isConnected) {
+      if (fokusZurueck !== false && s.opts.fokusZurueck !== false &&
+          s.anker && s.anker.focus && s.anker.isConnected) {
         try { s.anker.focus({ preventScroll: true }); } catch (e) {}
       }
       if (s.opts.onClose) s.opts.onClose();
@@ -520,11 +523,11 @@
    * change-Event bleiben unverändert. Neu gerenderte Selects erfasst ein
    * MutationObserver. Ausnahmen: multiple, size > 1, data-mxh-nativ.
    *   mxhAuswahl.aufwerten(select)   von Hand (z. B. ohne Klasse)
-   *   mxhAuswahl.oeffnen(select)
+   *   mxhAuswahl.oeffnen(select[, quelle])   quelle 'touch': ohne Fokus-Rückgabe
    */
   var SEL = 'select.mxh-input, select.mxh-modal-input, select[data-mxh-auswahl]';
 
-  function liste_oeffnen(sel) {
+  function liste_oeffnen(sel, quelle) {
     if (sel.disabled) return;
     var items = [], gruppe = null;
     Array.prototype.forEach.call(sel.options, function (o, i) {
@@ -540,7 +543,14 @@
         } });
     });
     var lab = sel.labels && sel.labels[0];
+    // Per Finger geöffnet: beim Schließen den Fokus NICHT ans <select> zurück.
+    // iOS Safari öffnet bei focus() auf ein <select> während einer Berührung die
+    // NATIVE Auswahl — nach dem Tippen auf einen Eintrag war der Wert übernommen,
+    // und gleich darauf ging über dem Feld die System-Liste noch einmal auf
+    // (Betreiber 2026-12-12, iPhone). Maus und Tastatur behalten die
+    // Fokus-Rückgabe (Tastaturbedienung, Tab geht vom Feld aus weiter).
     api.open(sel, items, { role: 'listbox', matchWidth: true, search: 8,
+      fokusZurueck: quelle !== 'touch',
       label: sel.getAttribute('aria-label') || (lab ? lab.textContent.trim() : '') });
   }
 
@@ -563,7 +573,7 @@
       var t = e.changedTouches[0];
       if (!start || !t || Math.abs(t.clientX - start.x) + Math.abs(t.clientY - start.y) > 10) return;   // war Scrollen
       e.preventDefault();
-      liste_oeffnen(sel);
+      liste_oeffnen(sel, 'touch');
     });
     // Tastatur: Enter, Leertaste, Alt+↓/↑, F4 öffnen; Pfeile ohne Alt bleiben
     // nativ (Wert direkt umschalten), Buchstaben ebenso.
