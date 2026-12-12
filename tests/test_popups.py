@@ -132,6 +132,41 @@ def test_auswahl_faengt_nur_das_oeffnen_ab():
         assert teil in js, teil
 
 
+def _menu_lauf():
+    import json
+    import shutil
+    import subprocess
+
+    import pytest
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node nicht verfügbar")
+    res = subprocess.run([node, str(ROOT / "tests" / "js" / "menu_harness.js"), str(JS / "menu.js")],
+                         capture_output=True, text=True, check=True)
+    return json.loads(res.stdout)
+
+
+def test_auswahl_per_finger_ohne_fokus_rueckgabe():
+    # iOS Safari öffnet bei focus() auf ein <select> während einer Berührung die
+    # native Auswahl: nach dem Tippen auf einen Eintrag ging sie über dem Feld
+    # noch einmal auf (0.24.1). Per Finger geöffnet → kein Fokus zurück ans Select,
+    # auch nicht bei Esc; Wert und Ereignisse bleiben wie gehabt.
+    r = _menu_lauf()
+    assert r["touchOffen"] is True
+    assert r["touchWahlFokus"] == 0
+    assert r["touchWert"] == {"idx": 2, "ev": ["input", "change"], "zu": True, "expanded": "false"}
+    assert r["touchEscFokus"] == 0 and r["touchEscZu"] is True
+
+
+def test_auswahl_maus_und_tastatur_behalten_fokus_rueckgabe():
+    r = _menu_lauf()
+    assert r["mausOffen"] is True and r["mausWahlFokus"] == 1 and r["mausWert"] == 1
+    assert r["tastaturOffen"] is True and r["tastaturWahlFokus"] == 1
+    # mxhMenu.open: Standard gibt den Fokus zurück, fokusZurueck: false nicht
+    assert r["menuStandardFokus"] == 1 and r["menuOhneFokus"] == 0
+
+
 # ── Datum und Uhrzeit (UI-Kit Phase 6, seit 0.21.0) ──
 
 def test_datum_wertet_native_felder_auf():
